@@ -1,6 +1,6 @@
 name: Publicar painel interno
 
-# Precisa de Settings > Pages > Source: "GitHub Actions" ligado uma vez.
+# Usa Settings > Pages > Source: "GitHub Actions", já ligado neste repositório.
 on:
   workflow_dispatch:
   push:
