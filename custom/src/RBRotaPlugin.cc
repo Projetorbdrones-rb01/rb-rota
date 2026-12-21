@@ -3,11 +3,15 @@
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QFile>
 #include <QtCore/QHash>
+#include <QtCore/QStandardPaths>
 #include <QtQml/QQmlApplicationEngine>
 
 #include "AppSettings.h"
 #include "FactMetaData.h"
 #include "QGCMAVLink.h"
+#include "RBCaptura.h"
+#include "RBConfig.h"
+#include "RBRegistro.h"
 
 Q_APPLICATION_STATIC(RBRotaPlugin, _rbRotaPlugin);
 
@@ -106,6 +110,17 @@ QString RBRotaPlugin::stableDownloadLocation() const
 
 QQmlApplicationEngine *RBRotaPlugin::createQmlApplicationEngine(QObject *parent)
 {
+    if (!_registro) {
+        _registro = new RBRegistro(QString::fromLatin1(RBConfig::kEndereco), QString::fromLatin1(RBConfig::kChavePublica),
+                                   QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/registro"),
+                                   this);
+        (void) qmlRegisterSingletonInstance("RBRota", 1, 0, "Registro", _registro);
+        (void) qmlRegisterType(QUrl(QStringLiteral("qrc:/rb/AvisoRegistro.qml")), "RBRota", 1, 0, "AvisoRegistro");
+        (void) qmlRegisterType(QUrl(QStringLiteral("qrc:/rb/EntrarRBRota.qml")), "RBRota", 1, 0, "EntrarRBRota");
+        _captura = new RBCaptura(_registro, this);
+        _captura->inicia();
+    }
+
     _engine = QGCCorePlugin::createQmlApplicationEngine(parent);
     _engine->addUrlInterceptor(&_recursos);
     return _engine;
@@ -118,4 +133,21 @@ void RBRotaPlugin::destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine)
         _engine = nullptr;
     }
     QGCCorePlugin::destroyQmlApplicationEngine(qmlEngine);
+}
+
+QList<int> RBRotaPlugin::firstRunPromptCustomIds()
+{
+    // So aparece quando ninguem esta logado neste aparelho.
+    if (_registro && !_registro->logado()) {
+        return {kPromptEntrar};
+    }
+    return {};
+}
+
+QString RBRotaPlugin::firstRunPromptResource(int id) const
+{
+    if (id == kPromptEntrar) {
+        return QStringLiteral("qrc:/rb/EntrarRBRota.qml");
+    }
+    return QGCCorePlugin::firstRunPromptResource(id);
 }

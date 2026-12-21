@@ -29,6 +29,11 @@ set(QGC_RESOURCES ${QGC_RESOURCES} "${CMAKE_CURRENT_SOURCE_DIR}/rb-rota.qrc"
 
 # --- Codigo -----------------------------------------------------------------
 set(CUSTOM_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/RBCaptura.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/RBCaptura.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/RBConfig.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/RBRegistro.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/RBRegistro.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/RBRotaPlugin.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/RBRotaPlugin.h"
     CACHE INTERNAL "" FORCE)

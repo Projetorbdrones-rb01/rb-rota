@@ -9,6 +9,8 @@
     <qresource prefix="/rb">
         <file alias="logo-escuro.svg">res/img/rb-logo-escuro.svg</file>
         <file alias="logo-claro.svg">res/img/rb-logo-claro.svg</file>
+        <file alias="AvisoRegistro.qml">src/AvisoRegistro.qml</file>
+        <file alias="EntrarRBRota.qml">src/EntrarRBRota.qml</file>
     </qresource>
     <qresource prefix="/Custom/qml">
         <file alias="QGroundControl/AppSettings/HelpSettings.qml">src/SobreRBRota.qml</file>

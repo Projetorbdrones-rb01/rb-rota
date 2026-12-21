@@ -3,6 +3,7 @@ import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
+import RBRota
 
 // Pagina "Ajuda" do RB Rota: marca, creditos, licenca e links de suporte.
 Rectangle {
@@ -22,6 +23,11 @@ Rectangle {
     ]
 
     QGCPalette { id: paleta; colorGroupEnabled: true }
+
+    QGCPopupDialogFactory {
+        id: entrarFactory
+        dialogComponent: Component { EntrarRBRota { } }
+    }
 
     QGCFlickable {
         anchors.fill: parent
@@ -57,6 +63,31 @@ Rectangle {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("Software livre sob a licença GPLv3, sem garantia. Você tem direito ao código-fonte desta versão, disponível no link abaixo. Este aplicativo não é um produto oficial do projeto QGroundControl.")
+            }
+
+            QGCLabel {
+                text: qsTr("Conta e registro de uso")
+                font.pointSize: ScreenTools.mediumFontPointSize
+            }
+
+            AvisoRegistro { Layout.fillWidth: true }
+
+            RowLayout {
+                spacing: pagina.espaco
+
+                QGCLabel {
+                    text: Registro.logado ? qsTr("Logado como %1").arg(Registro.email) : qsTr("Ninguém logado")
+                }
+
+                QGCButton {
+                    text: Registro.logado ? qsTr("Sair") : qsTr("Entrar")
+                    onClicked: Registro.logado ? Registro.sair() : entrarFactory.open()
+                }
+            }
+
+            QGCLabel {
+                visible: Registro.pendentes > 0
+                text: qsTr("Registros aguardando internet ou login: %1").arg(Registro.pendentes)
             }
 
             Repeater {
