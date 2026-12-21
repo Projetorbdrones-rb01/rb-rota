@@ -2,15 +2,24 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src https://gtjuoumxwvngpkmyjqyq.supabase.co; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://gtjuoumxwvngpkmyjqyq.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
 <title>RB Rota: painel interno</title>
+<meta name="theme-color" content="#18213f">
+<meta name="apple-mobile-web-app-title" content="Painel RB">
+<link rel="manifest" href="app.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-apple-180.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<aside id="instalar" hidden>
+  <p id="instalar-texto"></p>
+  <button id="instalar-sim" class="principal" type="button">Instalar</button>
+  <button id="instalar-nao" type="button">Agora não</button>
+</aside>
 <main id="entrada" hidden>
   <form id="form-entrar">
     <img src="logo.svg" alt="RB Drones" width="220">
@@ -33,5 +42,6 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/leaflet.js"></script>
 <script src="app.js"></script>
+<script src="instalar.js"></script>
 </body>
 </html>

@@ -45,7 +45,7 @@ O app avisa, na tela de login e na página Ajuda, que a RB Drones registra acess
 - Sem internet ou sem login, o app guarda os registros e envia depois. Isso nunca impede o voo.
 - Logs de telemetria sobem sozinhos. O log interno do drone sobe depois que alguém o baixa pelo app. O limite é 50 MB por arquivo.
 - Quem é da equipe só envia; só o administrador lê. As regras estão em `banco/001_registro_interno.sql`.
-- O painel fica em `painel/` e é publicado pelo GitHub Pages. A página de login é pública, os dados não.
+- O painel fica em `painel/` e é publicado pelo GitHub Pages. A página de login é pública, os dados não. No celular, o painel pode ser instalado como app.
 
 ## Assinatura do APK (antes de entregar a clientes)
 

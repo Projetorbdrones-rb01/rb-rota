@@ -61,9 +61,14 @@ function quem(ev) {
 }
 const quemTexto = (ev) => (ev.sem_login || !ev.autor ? "Ninguém logado" : pessoaPorEmail(ev.autor));
 
+// Armar o drone para testar motor ou calibrar não é voo: não subiu nem saiu do lugar.
+const semVoo = (ev) => ev.tipo === "voo_fim" && Number(ev.altura_max_m || 0) < 1 && Number(ev.distancia_m || 0) < 30;
+const oQueFez = (ev) => (semVoo(ev) ? "Desarmou o drone" : TIPOS[ev.tipo] || ev.tipo);
+
 function detalhe(ev) {
   switch (ev.tipo) {
-    case "voo_fim": return `${duracao(ev.duracao_s)}, ${metros(ev.distancia_m)}, altura máxima ${num(ev.altura_max_m, 1)} m`;
+    case "voo_fim": if (semVoo(ev)) return `Motores armados por ${duracao(ev.duracao_s)}, sem voo registrado`;
+      return `${duracao(ev.duracao_s)}, ${metros(ev.distancia_m)}, altura máxima ${num(ev.altura_max_m, 1)} m`;
     case "comando": return `${ev.nome}${ev.aceito === false ? " (recusado pelo drone)" : ""}`;
     case "log_enviado": return `${ev.nome} (${tamanho(ev.bytes)})`;
     case "log_nao_enviado": return `${ev.nome}: ${ev.motivo}`;
@@ -85,6 +90,8 @@ function falha(erro) {
 
 function tabela(colunas, linhas, vazio) {
   if (!linhas.length) return h("p", { class: "vazio" }, vazio);
+  // No celular cada linha vira um cartão, e o nome da coluna aparece ao lado do valor.
+  for (const linha of linhas) [...linha.children].forEach((celula, i) => { if (colunas[i]) celula.dataset.rotulo = colunas[i]; });
   return h("div", { class: "rolagem" }, h("table", null,
     h("thead", null, h("tr", null, colunas.map((c) => h("th", { scope: "col" }, c)))),
     h("tbody", null, linhas)));
@@ -92,7 +99,7 @@ function tabela(colunas, linhas, vazio) {
 
 const linhaAtividade = (ev) => h("tr", null,
   h("td", { class: "quando" }, quando(ev.ocorreu_em)), h("td", null, quem(ev)),
-  h("td", null, TIPOS[ev.tipo] || ev.tipo, detalhe(ev) ? h("small", null, detalhe(ev)) : null),
+  h("td", null, oQueFez(ev), detalhe(ev) ? h("small", null, detalhe(ev)) : null),
   h("td", null, ev.drone || "", h("small", null, ev.aparelho || "")));
 
 // --- Seções -----------------------------------------------------------------
@@ -104,12 +111,14 @@ async function resumo(area) {
   const { data: ultimos, error: erro2 } = await banco.from("eventos").select(LEVE).order("ocorreu_em", { ascending: false }).limit(20);
   if (erro2) return area.append(falha(erro2));
   const conta = (tipo) => data.filter((e) => e.tipo === tipo).length;
+  const parados = new Set(data.filter(semVoo).map((e) => e.voo_id));
+  const voosHoje = data.filter((e) => e.tipo === "voo_inicio" && !parados.has(e.voo_id)).length;
   const cartao = (n, um, varios) => h("div", null, h("strong", null, num(n)), h("span", null, n === 1 ? um : varios));
   area.append(
     h("div", { class: "topo" }, h("h1", null, "Hoje")),
     h("div", { class: "numeros" },
       cartao(new Set(data.filter((e) => e.autor).map((e) => e.autor)).size, "pessoa usou o app", "pessoas usaram o app"),
-      cartao(conta("voo_inicio"), "voo", "voos"), cartao(conta("missao_enviada"), "missão enviada", "missões enviadas"),
+      cartao(voosHoje, "voo", "voos"), cartao(conta("missao_enviada"), "missão enviada", "missões enviadas"),
       cartao(conta("parametros_alterados"), "alteração de configuração", "alterações de configuração"), cartao(conta("log_enviado"), "log recebido", "logs recebidos")),
     h("div", { class: "topo" }, h("h2", null, "Últimas atividades")),
     tabela(["Quando", "Quem", "O que fez", "Drone e aparelho"], ultimos.map(linhaAtividade),
@@ -244,30 +253,45 @@ function listaComMapa({ linhas, rotulo, vazio, mostra }) {
 const ficha = (pares) => h("dl", null, pares.filter(([, v]) => v !== null && v !== undefined && v !== "")
   .map(([t, v]) => h("div", null, h("dt", null, t), h("dd", null, v))));
 
-const voos = (area) => secaoListada(area, "Voos", {
-  tipos: ["voo_inicio", "voo_fim"],
-  monta: (l) => {
-    const comFim = new Set(l.filter((e) => e.tipo === "voo_fim").map((e) => e.voo_id));
-    return listaComMapa({
-      linhas: l.filter((e) => e.tipo === "voo_fim" || !comFim.has(e.voo_id)),
-      vazio: "Nenhum voo no período.",
-      rotulo: (ev) => [h("strong", null, quando(ev.inicio || ev.ocorreu_em)), h("span", null, quemTexto(ev)),
-        h("span", { class: "suave" }, ev.tipo === "voo_fim" ? `${duracao(ev.duracao_s)}, ${metros(ev.distancia_m)}` : "Fim ainda não recebido")],
-      mostra: (ev, d, mapa) => {
-        const trajeto = (d.trajeto || (d.local ? [d.local] : [])).filter((p) => ehPonto(p, 0));
-        desenha(mapa, trajeto.map((p) => [p[0], p[1]]), "#bdd016");
-        return [h("h2", null, `Voo de ${quando(ev.inicio || ev.ocorreu_em)}`),
-          ficha([["Operador", quemTexto(ev)], ["Drone", ev.drone], ["Aparelho", ev.aparelho],
-            ["Duração", ev.tipo === "voo_fim" ? duracao(d.duracao_s) : "Fim ainda não recebido"],
-            ["Distância", ev.tipo === "voo_fim" ? metros(d.distancia_m) : null],
-            ["Altura máxima", ev.tipo === "voo_fim" ? `${num(d.altura_max_m, 1)} m` : null],
-            ["Modos de voo", (d.modos || []).map((m) => m[1]).join(", ")]]),
-          trajeto.length ? "" : h("p", { class: "suave" }, "Este voo não tem posição de GPS registrada."),
-          d.conexao_perdida ? h("p", { class: "situacao-ruim" }, "A conexão com o drone caiu antes do fim do voo. O trajeto vai até esse ponto.") : ""];
-      },
-    });
-  },
-});
+function mostraVoo(ev, d, mapa) {
+  const trajeto = (d.trajeto || (d.local ? [d.local] : [])).filter((p) => ehPonto(p, 0));
+  const terminou = ev.tipo === "voo_fim";
+  desenha(mapa, trajeto.map((p) => [p[0], p[1]]), "#bdd016");
+  return [h("h2", null, `${semVoo(ev) ? "Acionamento sem voo" : "Voo"} de ${quando(ev.inicio || ev.ocorreu_em)}`),
+    ficha([["Operador", quemTexto(ev)], ["Drone", ev.drone], ["Aparelho", ev.aparelho],
+      ["Duração", terminou ? duracao(d.duracao_s) : "Fim ainda não recebido"],
+      ["Distância", terminou && trajeto.length ? metros(d.distancia_m) : null],
+      ["Altura máxima", terminou && trajeto.length ? `${num(d.altura_max_m, 1)} m` : null],
+      ["Modos de voo", (d.modos || []).map((m) => m[1]).join(", ")]]),
+    trajeto.length ? "" : h("p", { class: "suave" }, "Sem posição de GPS: altura, distância e trajeto não foram medidos."),
+    d.conexao_perdida ? h("p", { class: "situacao-ruim" }, "A conexão com o drone caiu antes do fim do voo. O trajeto vai até esse ponto.") : ""];
+}
+
+function voos(area) {
+  let mostraParados = false;
+  return secaoListada(area, "Voos", {
+    tipos: ["voo_inicio", "voo_fim"],
+    monta: (l) => {
+      const caixa = h("div");
+      const comFim = new Set(l.filter((e) => e.tipo === "voo_fim").map((e) => e.voo_id));
+      const todos = l.filter((e) => e.tipo === "voo_fim" || !comFim.has(e.voo_id));
+      const parados = todos.filter(semVoo).length;
+      const pinta = () => caixa.replaceChildren(
+        parados ? h("button", { class: "antes", type: "button", onclick: () => { mostraParados = !mostraParados; pinta(); } },
+          mostraParados ? "Ocultar acionamentos sem voo" : `Mostrar acionamentos sem voo (${num(parados)})`) : "",
+        listaComMapa({
+          linhas: mostraParados ? todos : todos.filter((e) => !semVoo(e)),
+          vazio: "Nenhum voo no período.",
+          rotulo: (ev) => [h("strong", null, quando(ev.inicio || ev.ocorreu_em)), h("span", null, quemTexto(ev)),
+            h("span", { class: "suave" }, ev.tipo !== "voo_fim" ? "Fim ainda não recebido"
+              : semVoo(ev) ? `Sem voo, motores armados por ${duracao(ev.duracao_s)}` : `${duracao(ev.duracao_s)}, ${metros(ev.distancia_m)}`)],
+          mostra: mostraVoo,
+        }));
+      pinta();
+      return caixa;
+    },
+  });
+}
 
 const missoes = (area) => secaoListada(area, "Missões e mapeamentos", {
   tipos: ["missao_enviada"],
@@ -365,6 +389,8 @@ async function abreSecao() {
   if (mapaAtual) { mapaAtual.remove(); mapaAtual = null; }
   $("menu").replaceChildren(...Object.entries(SECOES).map(([id, [titulo]]) =>
     h("a", { href: `#${id}`, "aria-current": id === nome ? "page" : null }, titulo)));
+  const atual = $("menu").querySelector("[aria-current]");
+  $("menu").scrollLeft = atual.offsetLeft - ($("menu").clientWidth - atual.offsetWidth) / 2;
   const area = h("div");
   $("conteudo").replaceChildren(h("p", { class: "suave" }, "Carregando..."));
   try {
