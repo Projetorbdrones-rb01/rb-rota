@@ -1,0 +1,242 @@
+name: Compilar RB Rota
+
+# Gera o APK do MK15 e o instalador do Windows.
+# Roda sozinho quando a personalização muda. Para rodar à mão:
+# aba "Actions" > "Compilar RB Rota" > "Run workflow".
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'custom/**'
+      - '.github/workflows/compilar.yml'
+  workflow_dispatch:
+    inputs:
+      alvo:
+        description: 'O que gerar'
+        type: choice
+        default: 'MK15 e Windows'
+        options:
+          - 'MK15 e Windows'
+          - 'Somente MK15'
+          - 'Somente Windows'
+      abis:
+        description: 'Tipo de Android (mude só se o APK não instalar)'
+        type: choice
+        default: 'arm64-v8a'
+        options:
+          - 'arm64-v8a'
+          - 'armeabi-v7a'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: compilar-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Versão do QGroundControl usada como base. O commit confirma que é a versão conferida.
+  QGC_TAG: v5.1.5
+  QGC_COMMIT: 3a67d31f0c36bf3fe38ec52970d250a89d0aaf67
+
+jobs:
+  mk15:
+    name: APK do MK15
+    if: inputs.alvo != 'Somente Windows'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Baixar QGroundControl
+        uses: actions/checkout@v7
+        with:
+          repository: mavlink/qgroundcontrol
+          ref: ${{ env.QGC_TAG }}
+          persist-credentials: false
+
+      - name: Baixar personalização da RB Drones
+        uses: actions/checkout@v7
+        with:
+          path: rb-rota
+          persist-credentials: false
+
+      - name: Aplicar personalização
+        run: |
+          test "$(git rev-parse HEAD)" = "${QGC_COMMIT}" || { echo "::error::A versão base mudou."; exit 1; }
+          cp -r rb-rota/custom custom
+
+      - name: Preparar Android
+        run: |
+          echo "ANDROID_SDK_ROOT=${RUNNER_TEMP}/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=${RUNNER_TEMP}/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Instalar ferramentas
+        id: setup
+        uses: ./.github/actions/build-setup
+        with:
+          mode: android
+          qt-host: linux
+          qt-arch: linux_gcc_64
+          abis: ${{ inputs.abis || 'arm64-v8a' }}
+          build-type: Release
+          cache-key-suffix: rb-rota-${{ inputs.abis || 'arm64-v8a' }}
+          cpm-modules: ${{ runner.temp }}/build/cpm_modules
+
+      - name: Instalar dependências
+        uses: ./.github/actions/install-dependencies
+
+      # Com os segredos RB_KEYSTORE_BASE64 e RB_KEYSTORE_SENHA, usa a assinatura definitiva.
+      # Sem eles, cria uma assinatura de teste, diferente a cada compilação.
+      - name: Preparar assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RB_KEYSTORE_BASE64 }}
+          KEYSTORE_SENHA: ${{ secrets.RB_KEYSTORE_SENHA }}
+        run: |
+          arquivo="${RUNNER_TEMP}/rb-rota.keystore"
+          if [[ -n "${KEYSTORE_BASE64}" ]]; then
+            [[ -n "${KEYSTORE_SENHA}" ]] || { echo "::error::Falta o segredo RB_KEYSTORE_SENHA."; exit 1; }
+            printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "${arquivo}"
+            senha="${KEYSTORE_SENHA}"
+          else
+            echo "::warning::APK com assinatura de TESTE. Não entregue este arquivo a clientes."
+            senha="rb-rota-teste"
+            keytool -genkeypair -keystore "${arquivo}" -storetype PKCS12 -alias rb-rota \
+              -storepass "${senha}" -keypass "${senha}" -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=RB Rota Teste,O=RB Drones,C=BR"
+          fi
+          {
+            echo "QT_ANDROID_KEYSTORE_PATH=${arquivo}"
+            echo "QT_ANDROID_KEYSTORE_ALIAS=rb-rota"
+            echo "QT_ANDROID_KEYSTORE_STORE_PASS=${senha}"
+            echo "QT_ANDROID_KEYSTORE_KEY_PASS=${senha}"
+          } >> "$GITHUB_ENV"
+
+      - name: Configurar
+        uses: ./.github/actions/cmake-configure
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: Release
+          stable: 'true'
+          use-qt-cmake: 'false'
+          extra-args: >-
+            -DCMAKE_WARN_DEPRECATED=FALSE
+            -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup.outputs.target_qt_root_dir }}/lib/cmake/Qt6/qt.toolchain.cmake
+            -DCMAKE_PREFIX_PATH=${{ steps.setup.outputs.target_qt_root_dir }}
+            -DQT_ANDROID_ABIS=${{ inputs.abis || 'arm64-v8a' }}
+            -DQT_HOST_PATH=${{ steps.setup.outputs.host_qt_root_dir }}
+            -DQT_ANDROID_SIGN_APK=ON
+
+      - name: Compilar
+        uses: ./.github/actions/cmake-build
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: Release
+
+      - name: Separar APK
+        run: |
+          mkdir -p "${RUNNER_TEMP}/entrega"
+          mapfile -t apks < <(find "${RUNNER_TEMP}/build/android-build" -maxdepth 1 -name '*.apk')
+          [[ ${#apks[@]} -eq 1 ]] || { echo "::error::Esperava 1 APK, encontrei ${#apks[@]}."; exit 1; }
+          cp "${apks[0]}" "${RUNNER_TEMP}/entrega/RB-Rota-MK15.apk"
+
+      - name: Entregar APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: RB-Rota-MK15
+          path: ${{ runner.temp }}/entrega/RB-Rota-MK15.apk
+          if-no-files-found: error
+
+  windows:
+    name: Instalador do Windows
+    if: inputs.alvo != 'Somente MK15'
+    runs-on: windows-2022
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Baixar QGroundControl
+        uses: actions/checkout@v7
+        with:
+          repository: mavlink/qgroundcontrol
+          ref: ${{ env.QGC_TAG }}
+          persist-credentials: false
+
+      - name: Baixar personalização da RB Drones
+        uses: actions/checkout@v7
+        with:
+          path: rb-rota
+          persist-credentials: false
+
+      - name: Aplicar personalização
+        run: |
+          test "$(git rev-parse HEAD)" = "${QGC_COMMIT}" || { echo "::error::A versão base mudou."; exit 1; }
+          cp -r rb-rota/custom custom
+
+      - name: Instalar ferramentas
+        uses: ./.github/actions/build-setup
+        with:
+          qt-host: windows
+          qt-arch: win64_msvc2022_64
+          # Mesma versão do instalador do Qt usada pelo QGroundControl 5.1.5 no Windows.
+          aqt-source: git+https://github.com/miurahr/aqtinstall.git@8d961e61720b3c06583517fbc68d57ec0a4e9f95
+          build-type: Release
+
+      - name: Configurar
+        uses: ./.github/actions/cmake-configure
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: Release
+          stable: 'true'
+          extra-args: -DQGC_ENABLE_GST_VIDEOSTREAMING=ON
+
+      - name: Localizar suporte a vídeo
+        id: video
+        run: |
+          python3 "${GITHUB_WORKSPACE}/.github/scripts/cmake_helper.py" cache-var \
+            --build-dir "${RUNNER_TEMP}/build" --name GStreamer_ROOT_DIR --required --output-key gst_root
+
+      - name: Ativar suporte a vídeo
+        env:
+          GST_ROOT: ${{ steps.video.outputs.gst_root }}
+        run: echo "${GST_ROOT}/bin" >> "$GITHUB_PATH"
+
+      - name: Compilar
+        uses: ./.github/actions/cmake-build
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: Release
+
+      - name: Criar instalador
+        uses: ./.github/actions/cmake-install
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: Release
+
+      - name: Separar instalador
+        shell: pwsh
+        run: |
+          $lista = @(Get-ChildItem -Path "$env:RUNNER_TEMP/build" -Filter "RB-Rota-installer-*.exe")
+          if ($lista.Count -ne 1) { Write-Error "Esperava 1 instalador, encontrei $($lista.Count)."; exit 1 }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/entrega" | Out-Null
+          Copy-Item $lista[0].FullName "$env:RUNNER_TEMP/entrega/RB-Rota-Windows-Instalador.exe"
+
+      - name: Entregar instalador
+        uses: actions/upload-artifact@v7
+        with:
+          name: RB-Rota-Windows
+          path: ${{ runner.temp }}/entrega/RB-Rota-Windows-Instalador.exe
+          if-no-files-found: error
+
+      # Fica por último: se falhar, o instalador já foi entregue para investigação.
+      - name: Testar se o programa abre
+        uses: ./.github/actions/verify-executable
+        with:
+          binary-path: ${{ runner.temp }}/build/Release/RB-Rota.exe
+          type: exe
+          build-dir: ${{ runner.temp }}/build
