@@ -31,10 +31,6 @@ permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: compilar-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   # Versão do QGroundControl usada como base. O commit confirma que é a versão conferida.
   QGC_TAG: v5.1.5
@@ -43,8 +39,13 @@ env:
 jobs:
   mk15:
     name: APK do MK15
-    if: inputs.alvo != 'Somente Windows'
-    runs-on: ubuntu-latest
+    # "[windows]" na mensagem do commit pula este trabalho.
+    if: inputs.alvo != 'Somente Windows' && !contains(github.event.head_commit.message, '[windows]')
+    # Fixo no 24.04: a lista de pacotes do QGroundControl 5.1.5 não serve para o 26.04.
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: mk15-${{ github.ref }}
+      cancel-in-progress: true
     timeout-minutes: 180
     defaults:
       run:
@@ -153,8 +154,12 @@ jobs:
 
   windows:
     name: Instalador do Windows
-    if: inputs.alvo != 'Somente MK15'
+    # "[mk15]" na mensagem do commit pula este trabalho.
+    if: inputs.alvo != 'Somente MK15' && !contains(github.event.head_commit.message, '[mk15]')
     runs-on: windows-2022
+    concurrency:
+      group: windows-${{ github.ref }}
+      cancel-in-progress: true
     timeout-minutes: 180
     defaults:
       run:
