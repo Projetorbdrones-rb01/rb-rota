@@ -1,0 +1,93 @@
+@font-face { font-family: Barlow; src: url(vendor/barlow-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Barlow; src: url(vendor/barlow-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+:root { --azul: #253362; --fundo-escuro: #18213f; --limao: #bdd016; --texto: #18213f; --suave: #56607f; --linha: #d9deea; --fundo: #f4f6fa; --erro: #b3261e; --ok: #1d6b34; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 400 16px/1.45 Barlow, system-ui, sans-serif; color: var(--texto); background: var(--fundo); font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-weight: 600; line-height: 1.2; margin: 0; }
+h1 { font-size: 26px; } h2 { font-size: 19px; } h3 { font-size: 16px; }
+p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 1px solid var(--azul); background: #fff; border-radius: 6px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+button:hover { background: #e9edf6; }
+button.principal { background: var(--limao); border-color: var(--limao); font-weight: 600; }
+button.principal:hover { background: #aabd0c; }
+button:disabled { opacity: .55; cursor: default; }
+input, select { width: 100%; min-height: 40px; border: 1px solid #9aa4c0; border-radius: 6px; padding: 7px 10px; background: #fff; }
+label { display: grid; gap: 4px; font-size: 14px; color: var(--suave); }
+label input, label select { font-size: 16px; color: var(--texto); }
+:focus-visible { outline: 3px solid #6f86d6; outline-offset: 2px; }
+.erro { color: var(--erro); min-height: 1.4em; }
+.suave { color: var(--suave); }
+
+#entrada { min-height: 100vh; display: grid; place-items: center; background: var(--fundo-escuro); padding: 20px; }
+#form-entrar { width: min(380px, 100%); display: grid; gap: 16px; color: #fff; }
+#form-entrar h1 { font-size: 22px; margin-top: 8px; }
+#form-entrar label { color: #c9d1e8; }
+#form-entrar .erro { color: #ff9d95; }
+#form-entrar button { color: var(--texto); }
+
+header { background: var(--fundo-escuro); color: #fff; }
+@media (min-width: 900px) {
+  #painel { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  header { padding: 24px 0; display: flex; flex-direction: column; gap: 28px; position: sticky; top: 0; height: 100vh; }
+  header img, #conta { margin: 0 20px; }
+  #menu { display: grid; }
+  #conta { margin-top: auto; }
+}
+@media (max-width: 899px) {
+  header { padding: 14px 16px 0; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+  header img { width: 92px; }
+  #menu { grid-column: 1 / -1; order: 3; display: flex; overflow-x: auto; margin: 0 -16px; }
+  #conta-email { display: none; }
+}
+#menu a { color: #d6dcee; text-decoration: none; padding: 11px 20px; white-space: nowrap; }
+#menu a:hover { background: var(--azul); }
+#menu a[aria-current] { background: var(--limao); color: var(--fundo-escuro); font-weight: 600; }
+#conta { display: grid; gap: 8px; font-size: 14px; color: #c9d1e8; overflow-wrap: anywhere; }
+#conta button { background: transparent; border-color: #6d7bab; color: #fff; justify-self: start; }
+#conta button:hover { background: var(--azul); }
+
+#conteudo { padding: 28px clamp(16px, 3vw, 40px) 60px; min-width: 0; outline: none; }
+.topo { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; justify-content: space-between; margin-bottom: 20px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 10px; }
+.filtros label { min-width: 150px; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1px solid var(--linha); border-radius: 8px; background: #fff; margin-bottom: 28px; }
+.numeros div { padding: 16px 20px; }
+.numeros strong { display: block; font-size: 34px; font-weight: 600; line-height: 1.1; }
+.numeros span { color: var(--suave); }
+
+.rolagem { overflow-x: auto; background: #fff; border: 1px solid var(--linha); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; }
+th { text-align: left; font-weight: 600; font-size: 14px; color: var(--suave); background: #fafbfd; }
+th, td { padding: 10px 14px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.quando { white-space: nowrap; }
+td.valor { font-weight: 600; white-space: nowrap; }
+td small { display: block; color: var(--suave); font-size: 14px; }
+.vazio { padding: 32px 20px; color: var(--suave); background: #fff; border: 1px solid var(--linha); border-radius: 8px; }
+.situacao-ruim { color: var(--erro); font-weight: 600; }
+.situacao-ok { color: var(--ok); }
+.mais { margin-top: 14px; }
+
+.mapa-lista { display: grid; gap: 16px; }
+@media (min-width: 1100px) { .mapa-lista { grid-template-columns: 380px 1fr; align-items: start; } .detalhe { position: sticky; top: 20px; } .lista { max-height: calc(100vh - 170px); overflow-y: auto; } }
+.lista { background: #fff; border: 1px solid var(--linha); border-radius: 8px; }
+.lista button { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; padding: 12px 16px; background: transparent; }
+.lista button:last-child { border-bottom: 0; }
+.lista button:hover { background: #f1f4fa; }
+.lista button[aria-pressed=true] { background: #eef3c4; }
+.detalhe { background: #fff; border: 1px solid var(--linha); border-radius: 8px; overflow: hidden; }
+.detalhe .texto { padding: 16px 20px; display: grid; gap: 12px; }
+.mapa { height: min(56vh, 520px); min-height: 300px; background: #dfe5d6; z-index: 0; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 20px; margin: 0; }
+dt { color: var(--suave); font-size: 14px; } dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.equipe-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; background: #fff; border: 1px solid var(--linha); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px; }
+.equipe-form h2, .equipe-form p { grid-column: 1 / -1; }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+dialog { border: 0; border-radius: 10px; padding: 22px; width: min(400px, calc(100vw - 32px)); color: var(--texto); }
+dialog::backdrop { background: rgb(24 33 63 / .6); }
+dialog form { display: grid; gap: 14px; }
+.leaflet-container { font: inherit; font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) { button, #menu a { transition: background-color .12s; } }

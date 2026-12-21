@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src https://gtjuoumxwvngpkmyjqyq.supabase.co; base-uri 'none'; form-action 'self'">
+<title>RB Rota: painel interno</title>
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main id="entrada" hidden>
+  <form id="form-entrar">
+    <img src="logo.svg" alt="RB Drones" width="220">
+    <h1>Painel interno do RB Rota</h1>
+    <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+    <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+    <p id="erro-entrar" class="erro" role="alert"></p>
+    <button class="principal" type="submit">Entrar</button>
+  </form>
+</main>
+<div id="painel" hidden>
+  <header>
+    <img src="logo.svg" alt="RB Drones" width="128">
+    <nav id="menu" aria-label="Seções"></nav>
+    <div id="conta"><span id="conta-email"></span><button id="sair" type="button">Sair</button></div>
+  </header>
+  <main id="conteudo" tabindex="-1"></main>
+</div>
+<noscript>Este painel precisa de JavaScript.</noscript>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

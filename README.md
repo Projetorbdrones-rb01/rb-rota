@@ -10,7 +10,9 @@ O RB Rota é uma versão modificada do [QGroundControl](https://github.com/mavli
 |---|---|
 | Nome, ícones e tela de abertura | Marca RB Drones |
 | Cores | Azul `#253362` e verde-limão `#BDD016` |
-| Página "Ajuda" | Marca, licença e links de suporte |
+| Página "Ajuda" | Marca, conta, licença e links de suporte |
+| Login da equipe | Opcional para voar; identifica quem usou |
+| Registro de uso | Enviado à RB Drones, com aviso na tela |
 | Missão criada sem drone conectado | Começa como ArduPilot (pode trocar para PX4) |
 | Funções | Todas mantidas, com ArduPilot e PX4 |
 
@@ -35,6 +37,16 @@ A compilação começa sozinha quando algo em `custom/` muda. Para rodar à mão
 5. Confira telemetria, vídeo, modo de voo, bateria, GPS e leitura de parâmetros.
 6. Só depois faça um voo curto, em área aberta, com o rádio pronto para assumir o controle.
 
+## Registro interno de uso
+
+O app avisa, na tela de login e na página Ajuda, que a RB Drones registra acessos, voos e trajetos, missões, configurações alteradas e logs. **Não remova esse aviso** (`custom/src/AvisoRegistro.qml`): registrar pessoas sem que elas saibam contraria a LGPD.
+
+- Nada é registrado antes de o aviso aparecer no aparelho.
+- Sem internet ou sem login, o app guarda os registros e envia depois. Isso nunca impede o voo.
+- Logs de telemetria sobem sozinhos. O log interno do drone sobe depois que alguém o baixa pelo app. O limite é 50 MB por arquivo.
+- Quem é da equipe só envia; só o administrador lê. As regras estão em `banco/001_registro_interno.sql`.
+- O painel fica em `painel/` e é publicado pelo GitHub Pages. A página de login é pública, os dados não.
+
 ## Assinatura do APK (antes de entregar a clientes)
 
 Sem configuração, o APK sai com uma assinatura de teste, diferente a cada compilação. Para atualizar um app de teste é preciso desinstalar o anterior, o que apaga as configurações.
@@ -55,6 +67,9 @@ Guarde a chave e a senha em local seguro, fora do repositório. Quem perde a cha
 | Cores | `custom/src/RBRotaPlugin.cc` |
 | Página de ajuda | `custom/src/SobreRBRota.qml` |
 | Logos | `custom/res/img/` |
+| O que é registrado | `custom/src/RBCaptura.cc` |
+| Login e envio | `custom/src/RBRegistro.cc` |
+| Painel interno | `painel/` |
 | Versão base | `QGC_TAG` e `QGC_COMMIT` em `.github/workflows/compilar.yml` |
 
 ## Licença
