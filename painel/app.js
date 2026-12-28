@@ -76,6 +76,14 @@ function detalhe(ev) {
   }
 }
 
+const doisDig = (n) => String(n).padStart(2, "0");
+const chaveDia = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${doisDig(d.getMonth() + 1)}-${doisDig(d.getDate())}`; };
+const nomeDia = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+function limitesDoDia(chave) {
+  const [a, m, d] = chave.split("-").map(Number);
+  return [new Date(a, m - 1, d).toISOString(), new Date(a, m - 1, d + 1).toISOString()];
+}
+
 function inicioDoPeriodo(dias) {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -125,27 +133,42 @@ async function resumo(area) {
       "Nenhum registro ainda. Eles aparecem aqui depois que alguém entrar no app com a versão nova."));
 }
 
-function filtros(aoMudar, comTipo) {
+function filtros({ aoMudar, aoMudarData, comTipo, comData }) {
   const pessoa = h("select", { onchange: aoMudar }, h("option", { value: "" }, "Todas"),
     equipe.map((p) => h("option", { value: p.email }, p.nome || p.email)), h("option", { value: "-" }, "Ninguém logado"));
   const periodo = h("select", { onchange: aoMudar }, [[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"], [3650, "Tudo"]]
     .map(([v, t]) => h("option", { value: v, selected: v === 30 }, t)));
   const tipo = comTipo && h("select", { onchange: aoMudar }, h("option", { value: "" }, "Tudo"),
     Object.entries(TIPOS).map(([v, t]) => h("option", { value: v }, t)));
+  const dia = comData && h("select", { onchange: aoMudarData }, h("option", { value: "" }, "Todas as datas"));
   const no = h("div", { class: "filtros" }, h("label", null, "Pessoa", pessoa), h("label", null, "Período", periodo),
-    comTipo && h("label", null, "Atividade", tipo));
-  const aplica = (consulta) => {
+    comTipo && h("label", null, "Atividade", tipo), comData && h("label", null, "Data", dia));
+  // semDia: usado para montar a própria lista de datas.
+  const aplica = (consulta, semDia) => {
     consulta = consulta.gte("ocorreu_em", inicioDoPeriodo(Number(periodo.value)));
+    if (dia && dia.value && !semDia) {
+      const [inicio, fim] = limitesDoDia(dia.value);
+      consulta = consulta.gte("ocorreu_em", inicio).lt("ocorreu_em", fim);
+    }
     if (pessoa.value === "-") consulta = consulta.eq("sem_login", true);
     else if (pessoa.value) consulta = consulta.eq("dados->>autor", pessoa.value);
     if (tipo && tipo.value) consulta = consulta.eq("tipo", tipo.value);
     return consulta;
   };
-  return { no, aplica };
+  // contagem: dia -> quantidade, do mais novo para o mais antigo.
+  const poeDias = (contagem, rotulo) => {
+    const atual = dia.value;
+    dia.replaceChildren(h("option", { value: "" }, "Todas as datas"), ...[...contagem].map(([chave, n]) => {
+      const [a, m, d] = chave.split("-").map(Number);
+      return h("option", { value: chave }, `${nomeDia.format(new Date(a, m - 1, d))} (${num(n)} ${n === 1 ? rotulo[0] : rotulo[1]})`);
+    }));
+    dia.value = contagem.has(atual) ? atual : "";
+  };
+  return { no, aplica, poeDias };
 }
 
 // Lista com filtros e "carregar mais". monta(linhas) devolve o elemento da lista.
-function secaoListada(area, titulo, { tipos, campos, comTipo, monta }) {
+function secaoListada(area, titulo, { tipos, campos, comTipo, comData, monta }) {
   const corpo = h("div");
   let linhas = [];
   let rodada = 0;
@@ -162,9 +185,26 @@ function secaoListada(area, titulo, { tipos, campos, comTipo, monta }) {
     corpo.replaceChildren(monta(linhas),
       data.length === POR_PAGINA ? h("button", { class: "mais", type: "button", onclick: () => carrega(false) }, "Carregar mais") : "");
   }
-  const f = filtros(() => carrega(true), comTipo);
+  let rodadaDias = 0;
+  async function atualizaDias() {
+    const minha = ++rodadaDias;
+    const contagem = new Map();
+    for (let de = 0; de < 20000; de += 1000) {
+      let consulta = banco.from("eventos").select("ocorreu_em");
+      if (tipos) consulta = consulta.in("tipo", tipos);
+      const { data, error } = await f.aplica(consulta, true).order("ocorreu_em", { ascending: false }).range(de, de + 999);
+      if (error) return console.error(error);
+      for (const ev of data) { const k = chaveDia(ev.ocorreu_em); contagem.set(k, (contagem.get(k) || 0) + 1); }
+      if (data.length < 1000) break;
+    }
+    if (minha === rodadaDias) f.poeDias(contagem, comData);
+  }
+  const f = filtros({
+    aoMudar: async () => { if (comData) await atualizaDias(); carrega(true); },
+    aoMudarData: () => carrega(true), comTipo, comData,
+  });
   area.append(h("div", { class: "topo" }, h("h1", null, titulo), f.no), corpo);
-  return carrega(true);
+  return comData ? atualizaDias().then(() => carrega(true)) : carrega(true);
 }
 
 const atividade = (area) => secaoListada(area, "Atividade", {
@@ -193,7 +233,7 @@ async function baixa(ev, botao) {
 }
 
 const logs = (area) => secaoListada(area, "Logs", {
-  tipos: ["log_enviado", "log_nao_enviado"],
+  tipos: ["log_enviado", "log_nao_enviado"], comData: ["log", "logs"],
   monta: (l) => tabela(["Gravado em", "Quem", "Arquivo", "Tipo", "Aparelho", ""], l.map((ev) => h("tr", null,
     h("td", { class: "quando" }, quando(ev.ocorreu_em)), h("td", null, quem(ev)),
     h("td", null, ev.nome || "", h("small", null, tamanho(ev.bytes))),
