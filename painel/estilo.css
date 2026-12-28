@@ -21,11 +21,17 @@ label input, label select { font-size: 16px; color: var(--texto); }
 .suave { color: var(--suave); }
 
 #entrada { min-height: 100vh; display: grid; place-items: center; background: var(--fundo-escuro); padding: 20px; }
-#form-entrar { width: min(380px, 100%); display: grid; gap: 16px; color: #fff; }
-#form-entrar h1 { font-size: 22px; margin-top: 8px; }
-#form-entrar label { color: #c9d1e8; }
-#form-entrar .erro { color: #ff9d95; }
-#form-entrar button { color: var(--texto); }
+.entrada-caixa { width: min(380px, 100%); display: grid; gap: 16px; }
+#entrada form { display: grid; gap: 16px; color: #fff; }
+#entrada form[hidden] { display: none; }
+#entrada h1 { font-size: 22px; margin-top: 8px; }
+#entrada label { color: #c9d1e8; }
+#entrada .erro { color: #ff9d95; }
+#entrada .erro:empty, #entrada .feito:empty { display: none; }
+#entrada .feito { color: #d8ec6a; }
+#entrada button { color: var(--texto); }
+#entrada button.link { justify-self: center; min-height: 0; padding: 6px 4px; border: 0; background: none; color: #c9d1e8; text-decoration: underline; text-underline-offset: 3px; }
+#entrada button.link:hover { color: #fff; }
 
 header { background: var(--fundo-escuro); color: #fff; }
 @media (min-width: 900px) {

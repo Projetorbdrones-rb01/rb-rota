@@ -21,20 +21,39 @@
   <button id="instalar-nao" type="button">Agora não</button>
 </aside>
 <main id="entrada" hidden>
-  <form id="form-entrar">
+  <div class="entrada-caixa">
     <img src="logo.svg" alt="RB Drones" width="220">
-    <h1>Painel interno do RB Rota</h1>
-    <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
-    <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
-    <p id="erro-entrar" class="erro" role="alert"></p>
-    <button class="principal" type="submit">Entrar</button>
-  </form>
+    <form id="form-entrar">
+      <h1>Painel interno do RB Rota</h1>
+      <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+      <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+      <p id="erro-entrar" class="erro" role="alert"></p>
+      <button class="principal" type="submit">Entrar</button>
+      <button class="link" type="button" data-ir="form-esqueci">Esqueci minha senha</button>
+    </form>
+    <form id="form-esqueci" hidden>
+      <h1>Esqueci minha senha</h1>
+      <p>Digite seu e-mail. Se ele tiver acesso, enviamos um link para criar uma senha nova.</p>
+      <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+      <p class="erro" role="alert"></p>
+      <p class="feito" role="status"></p>
+      <button class="principal" type="submit">Enviar link</button>
+      <button class="link" type="button" data-ir="form-entrar">Voltar para o login</button>
+    </form>
+    <form id="form-nova-senha" hidden>
+      <h1>Criar nova senha</h1>
+      <label>Nova senha (8 caracteres ou mais)<input name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+      <label>Repita a nova senha<input name="repete" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+      <p class="erro" role="alert"></p>
+      <button class="principal" type="submit">Salvar nova senha</button>
+    </form>
+  </div>
 </main>
 <div id="painel" hidden>
   <header>
     <img src="logo.svg" alt="RB Drones" width="128">
     <nav id="menu" aria-label="Seções"></nav>
-    <div id="conta"><span id="conta-email"></span><button id="sair" type="button">Sair</button></div>
+    <div id="conta"><span id="conta-email"></span><div class="acoes"><button id="trocar-senha" type="button">Trocar senha</button><button id="sair" type="button">Sair</button></div></div>
   </header>
   <main id="conteudo" tabindex="-1"></main>
 </div>

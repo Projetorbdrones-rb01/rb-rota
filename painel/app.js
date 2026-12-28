@@ -1,4 +1,8 @@
 "use strict";
+// Guardado antes de o Supabase ler e limpar o endereço: veio do link de "Esqueci minha senha"?
+const LINK = new URLSearchParams(location.hash.slice(1));
+const VEIO_RECUPERAR = LINK.get("type") === "recovery";
+const ERRO_NO_LINK = LINK.has("error_code") || LINK.has("error_description");
 // Painel interno do RB Rota. Só o administrador lê os dados: quem garante isso é o
 // banco (banco/001_registro_interno.sql), não esta página. A chave abaixo é pública.
 const banco = supabase.createClient(
@@ -443,24 +447,54 @@ async function abreSecao() {
 
 // --- Entrada ----------------------------------------------------------------
 
-function mostraEntrada(erro) {
-  $("painel").hidden = true;
-  $("entrada").hidden = false;
-  $("erro-entrar").textContent = erro || "";
-  $("conteudo").replaceChildren();
+function mostraForm(id) {
+  for (const form of $("entrada").querySelectorAll("form")) form.hidden = form.id !== id;
+  for (const aviso of $(id).querySelectorAll(".erro, .feito")) aviso.textContent = "";
+  $(id).querySelector("input")?.focus();
 }
 
-async function abrePainel(sessao) {
+function mostraEntrada(erro, form = "form-entrar") {
+  $("painel").hidden = true;
+  $("entrada").hidden = false;
+  $("conteudo").replaceChildren();
+  mostraForm(form);
+  $(form).querySelector(".erro").textContent = erro || "";
+}
+
+// Devolve a mensagem de erro, ou nada se a senha foi trocada.
+async function salvaSenha(senha, repete) {
+  if (senha !== repete) return "As duas senhas não são iguais.";
+  if (senha.length < 8) return "A senha precisa ter 8 caracteres ou mais.";
+  const { error } = await banco.auth.updateUser({ password: senha });
+  if (!error) return null;
+  console.error(error);
+  return {
+    same_password: "A nova senha precisa ser diferente da atual.",
+    weak_password: "Senha fraca. Use letras, números e símbolos.",
+    reauthentication_needed: "Por segurança, saia, entre de novo e troque a senha logo em seguida.",
+    session_not_found: "O acesso expirou. Peça outro link em “Esqueci minha senha”.",
+  }[error.code] || "Não foi possível trocar a senha. Tente de novo.";
+}
+
+async function abrePainel(sessao, depoisDeTrocarSenha) {
   try { await carregaEquipe(); } catch (e) { console.error(e); return mostraEntrada("Sem conexão com o servidor. Tente de novo."); }
   // Quem não é administrador recebe uma lista vazia do banco.
   if (!equipe.length) {
     await banco.auth.signOut({ scope: "local" });
-    return mostraEntrada("Esta conta não tem acesso ao painel.");
+    return mostraEntrada(depoisDeTrocarSenha ? "Senha trocada. Use a senha nova no app RB Rota." : "Esta conta não tem acesso ao painel.");
   }
   $("entrada").hidden = true;
   $("painel").hidden = false;
   $("conta-email").textContent = sessao.user.email;
   await abreSecao();
+}
+
+for (const botao of $("entrada").querySelectorAll("[data-ir]")) {
+  botao.addEventListener("click", () => {
+    const email = botao.closest("form").email?.value;
+    mostraForm(botao.dataset.ir);
+    if (email && $(botao.dataset.ir).email && !$(botao.dataset.ir).email.value) $(botao.dataset.ir).email.value = email;
+  });
 }
 
 $("form-entrar").addEventListener("submit", async (e) => {
@@ -475,7 +509,68 @@ $("form-entrar").addEventListener("submit", async (e) => {
   else await abrePainel(data.session);
   botao.disabled = false;
 });
-$("sair").addEventListener("click", async () => { await banco.auth.signOut({ scope: "local" }); equipe = []; mostraEntrada(); });
+
+$("form-esqueci").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const botao = form.querySelector("button");
+  const [erro, feito] = [form.querySelector(".erro"), form.querySelector(".feito")];
+  erro.textContent = feito.textContent = "";
+  botao.disabled = true;
+  const { error } = await banco.auth.resetPasswordForEmail(form.email.value.trim(), { redirectTo: location.origin + location.pathname });
+  botao.disabled = false;
+  if (error) {
+    console.error(error);
+    erro.textContent = error.code === "over_email_send_rate_limit" || error.status === 429
+      ? "Muitos pedidos seguidos. Espere uma hora e tente de novo."
+      : "Não foi possível enviar o e-mail agora. Tente de novo mais tarde.";
+    return;
+  }
+  // A mesma resposta para qualquer e-mail: não revela quem tem acesso.
+  feito.textContent = "Pronto. Se esse e-mail tiver acesso, o link chega em alguns minutos. Veja também a caixa de spam.";
+});
+
+$("form-nova-senha").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const botao = form.querySelector("button");
+  botao.disabled = true;
+  const erro = await salvaSenha(form.senha.value, form.repete.value);
+  botao.disabled = false;
+  if (erro) { form.querySelector(".erro").textContent = erro; return; }
+  form.reset();
+  const { data } = await banco.auth.getSession();
+  await abrePainel(data.session, true);
+});
+
+$("trocar-senha").addEventListener("click", () => {
+  const erro = h("p", { class: "erro", role: "alert" });
+  const caixa = h("dialog", null, h("form", { onsubmit: async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    form.querySelector("button").disabled = true;
+    const falhou = await salvaSenha(form.senha.value, form.repete.value);
+    form.querySelector("button").disabled = false;
+    if (falhou) { erro.textContent = falhou; return; }
+    form.replaceChildren(h("h2", null, "Senha trocada"), h("p", null, "Use a senha nova da próxima vez que entrar."),
+      h("div", { class: "acoes" }, h("button", { class: "principal", type: "button", onclick: () => caixa.close() }, "Fechar")));
+  } }, h("h2", null, "Trocar minha senha"),
+    h("label", null, "Nova senha (8 caracteres ou mais)", h("input", { name: "senha", type: "password", minlength: 8, maxlength: 72, required: true, autocomplete: "new-password" })),
+    h("label", null, "Repita a nova senha", h("input", { name: "repete", type: "password", minlength: 8, maxlength: 72, required: true, autocomplete: "new-password" })),
+    erro, h("div", { class: "acoes" }, h("button", { class: "principal", type: "submit" }, "Salvar senha"),
+      h("button", { type: "button", onclick: () => caixa.close() }, "Cancelar"))));
+  caixa.addEventListener("close", () => caixa.remove());
+  document.body.append(caixa);
+  caixa.showModal();
+});
+
+$("sair").addEventListener("click", async () => { equipe = []; mostraEntrada(); await banco.auth.signOut({ scope: "local" }); });
 addEventListener("hashchange", () => { if (!$("painel").hidden) abreSecao(); });
 
-banco.auth.getSession().then(({ data }) => (data.session ? abrePainel(data.session) : mostraEntrada()));
+banco.auth.onAuthStateChange((evento) => { if (evento === "SIGNED_OUT" && !$("painel").hidden) mostraEntrada("Sua sessão terminou. Entre de novo."); });
+banco.auth.getSession().then(({ data }) => {
+  if (VEIO_RECUPERAR || ERRO_NO_LINK) history.replaceState(null, "", location.pathname + location.search);
+  if (ERRO_NO_LINK) return mostraEntrada("O link de troca de senha expirou ou já foi usado. Peça outro em “Esqueci minha senha”.");
+  if (VEIO_RECUPERAR && data.session) { $("painel").hidden = true; $("entrada").hidden = false; return mostraForm("form-nova-senha"); }
+  return data.session ? abrePainel(data.session) : mostraEntrada();
+});
